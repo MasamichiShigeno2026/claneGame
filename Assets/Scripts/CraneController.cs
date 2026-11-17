@@ -32,6 +32,19 @@ public class CraneController : MonoBehaviour
     [SerializeField] float grabWait = 0.3f;     // つかんだ後の間（秒）
     [SerializeField] float releaseWait = 0.5f;  // 離した後、景品が落ちるのを待つ間（秒）
 
+    [Header("景品をつかむ")]
+    [SerializeField] Transform grabPoint;       // 2本のアームの間に置いた空のオブジェクト
+    [SerializeField] float grabRadius = 0.5f;   // つかめる範囲（半径）
+    [SerializeField] string prizeTag = "Prize"; // 景品に付けるタグ
+
+    [Header("アームのパワー")]
+    [SerializeField] float armPower = 5f;             // アームのパワー（景品の質量と比べる）
+    [Range(0f, 1f)]
+    [SerializeField] float offCenterPenalty = 0.5f;   // 中心から外れたとき、握力が下がる割合（0 = 影響なし）
+    [Range(0f, 0.5f)]
+    [SerializeField] float gripRandomness = 0.15f;    // 握力のばらつき（0.15 = ±15%）
+    [SerializeField] bool logGripInfo = true;         // 握力比を Console に表示する
+
     Vector3 homePos;                          // 初期位置（親から見たローカル座標）
     float liftTopY, liftBottomY;              // 上下の最上点・最下点（ローカルY）
     Quaternion leftClosedRot, rightClosedRot; // 閉じた状態の回転
@@ -39,6 +52,8 @@ public class CraneController : MonoBehaviour
     float armT;                               // 0 = 閉じた状態、1 = 開いた状態
     bool isHolding;                           // ボタンを押し続けているか
     float timer;
+    Rigidbody heldPrize;                      // つかんでいる景品
+    float slipProgress = -1f;                 // 上昇のどこで落とすか（0〜1、-1 = 落とさない）
 
     void Start()
     {
@@ -92,11 +107,21 @@ public class CraneController : MonoBehaviour
                 {
                     timer += Time.deltaTime;
                     if (timer >= grabWait)
+                    {
+                        TryGrab();
                         ChangeState(State.Up);
+                    }
                 }
                 break;
 
             case State.Up:
+                if (heldPrize != null && slipProgress >= 0f)
+                {
+                    // 0 = 一番下、1 = 一番上
+                    float progress = Mathf.InverseLerp(liftBottomY, liftTopY, lift.localPosition.y);
+                    if (progress >= slipProgress)
+                        DropPrize(); // つかみが弱くて落ちる
+                }
                 if (MoveLiftY(liftTopY, upSpeed))
                     ChangeState(State.Return);
                 break;
@@ -108,6 +133,8 @@ public class CraneController : MonoBehaviour
 
             case State.Release:
                 // アームを開いて景品を離し、落ちるのを待つ
+                if (armT > 0.3f)
+                    DropPrize(); // 少し開いたら景品を離す
                 if (MoveArms(1f))
                 {
                     timer += Time.deltaTime;
@@ -189,6 +216,74 @@ public class CraneController : MonoBehaviour
 
         leftPivot.localRotation = Quaternion.Slerp(leftClosedRot, Quaternion.Euler(leftOpenRotation), armT);
         rightPivot.localRotation = Quaternion.Slerp(rightClosedRot, Quaternion.Euler(rightOpenRotation), armT);
+    }
+
+    // つかめる範囲にある一番近い景品をつかむ
+    void TryGrab()
+    {
+        Collider[] hits = Physics.OverlapSphere(grabPoint.position, grabRadius);
+        Rigidbody nearest = null;
+        float best = float.MaxValue;
+
+        foreach (Collider c in hits)
+        {
+            if (!c.CompareTag(prizeTag) || c.attachedRigidbody == null) continue;
+
+            float d = (c.transform.position - grabPoint.position).sqrMagnitude;
+            if (d < best)
+            {
+                best = d;
+                nearest = c.attachedRigidbody;
+            }
+        }
+
+        if (nearest == null) return; // 何もつかめなかった
+
+        heldPrize = nearest;
+        heldPrize.isKinematic = true;                       // 物理を止めて、アームに固定する
+        heldPrize.transform.SetParent(grabPoint, true);     // アームと一緒に動く
+
+        // 握力比 = アームのパワー ÷ 景品の質量
+        //   景品が GrabPoint の中心から外れているほど、握力は弱くなる
+        float mass = Mathf.Max(heldPrize.mass, 0.0001f);
+        float offset = Mathf.Clamp01(Mathf.Sqrt(best) / grabRadius); // 0 = 中心、1 = 範囲の端
+        float gripRatio = armPower / mass;
+        gripRatio *= 1f - offCenterPenalty * offset;
+        gripRatio *= 1f + Random.Range(-gripRandomness, gripRandomness);
+
+        // 1 以上なら最後まで運べる。1 未満なら、比が小さいほど早く落ちる
+        slipProgress = gripRatio >= 1f ? -1f : Mathf.Clamp01(gripRatio);
+
+        if (logGripInfo)
+        {
+            Debug.Log($"握力比: {gripRatio:F2}（パワー {armPower} / 質量 {mass}、中心からのずれ {offset:F2}）"
+                + (slipProgress < 0f ? " → 最後まで運べる" : $" → 上昇 {slipProgress * 100f:F0}% で落ちる"));
+        }
+    }
+
+    // アームのパワーを変更する（他のスクリプトから、プレイごとに強さを変えたいときに使う）
+    public void SetArmPower(float power)
+    {
+        armPower = power;
+    }
+
+    // つかんでいる景品を離す
+    void DropPrize()
+    {
+        if (heldPrize == null) return;
+
+        heldPrize.transform.SetParent(null, true);
+        heldPrize.isKinematic = false;                      // 物理を戻して落とす
+        heldPrize = null;
+        slipProgress = -1f;
+    }
+
+    // つかめる範囲を Scene ビューに表示する（選択中のみ）
+    void OnDrawGizmosSelected()
+    {
+        if (grabPoint == null) return;
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawWireSphere(grabPoint.position, grabRadius);
     }
 
     // 初期位置（X/Z）へ戻る。着いたら true
