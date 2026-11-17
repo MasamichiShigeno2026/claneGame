@@ -5,6 +5,10 @@ public class CraneController : MonoBehaviour
     enum State { MoveX, MoveZ, Down, Grab, Up, Return, Release, Close }
     State state = State.MoveX;
 
+    // ゲーム管理側が、プレイの開始・終了を知るためのイベント
+    public event System.Action PlayStarted; // 降下が始まったとき（1プレイを消費する）
+    public event System.Action PlayEnded;   // 1プレイが終わり、操作できる状態に戻ったとき
+
     [Header("移動（初期位置からの距離・親から見たローカル座標）")]
     [SerializeField] float speed = 2f;
     [SerializeField] float rangeX = 6f;
@@ -156,6 +160,9 @@ public class CraneController : MonoBehaviour
         state = next;
         timer = 0f;
         Debug.Log("State: " + next);
+
+        if (next == State.Down) PlayStarted?.Invoke();
+        if (next == State.MoveX) PlayEnded?.Invoke();
     }
 
     // 押している間は移動し、離した瞬間に true を返す

@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 3013280318844206701}
   - component: {fileID: 1670947078904006833}
   - component: {fileID: 5182839354842332008}
+  - component: {fileID: 910597101882925410}
   m_Layer: 0
   m_Name: Prize
   m_TagString: Prize
@@ -140,3 +141,17 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 1
+--- !u!114 &910597101882925410
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1176064613799670002}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fdedad88b59529c469a0cf9a89073565, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Prize
+  prizeName: "\u666F\u54C1"
+  points: 1
