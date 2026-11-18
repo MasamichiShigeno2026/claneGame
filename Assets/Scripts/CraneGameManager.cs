@@ -14,6 +14,9 @@ public class CraneGameManager : MonoBehaviour
     [SerializeField] int maxPlays = 5;          // プレイできる回数
     [SerializeField] float resultDelay = 2f;    // 最後のプレイの後、景品が落ちるのを待つ時間（秒）
 
+    [Header("シーン")]
+    [SerializeField] string titleSceneName = "TitleScene"; // 「タイトルへ」で読み込むシーンの名前
+
     [Header("UI")]
     [SerializeField] TMP_Text scoreText;        // スコア
     [SerializeField] TMP_Text playsText;        // 残りプレイ回数
@@ -92,5 +95,11 @@ public class CraneGameManager : MonoBehaviour
     public void Retry()
     {
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    // 「タイトルへ」ボタンから呼ぶ。スタート画面に戻る
+    public void ReturnToTitle()
+    {
+        SceneManager.LoadScene(titleSceneName);
     }
 }
