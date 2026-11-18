@@ -24,6 +24,9 @@ public class CraneGameManager : MonoBehaviour
     int prizeCount;   // 獲得した景品の個数
     int playsLeft;
 
+    // 結果の画面が出たときに通知する（効果音などに使う）
+    public event System.Action GameEnded;
+
     void Start()
     {
         playsLeft = maxPlays;
@@ -76,6 +79,7 @@ public class CraneGameManager : MonoBehaviour
 
         resultText.text = $"ゲーム終了\n獲得数: {prizeCount}個\nスコア: {score}点";
         resultPanel.SetActive(true);
+        GameEnded?.Invoke();
     }
 
     void UpdateUI()

@@ -2,12 +2,21 @@ using UnityEngine;
 
 public class CraneController : MonoBehaviour
 {
-    enum State { MoveX, MoveZ, Down, Grab, Up, Return, Release, Close }
+    public enum State { MoveX, MoveZ, Down, Grab, Up, Return, Release, Close }
     State state = State.MoveX;
 
     // ゲーム管理側が、プレイの開始・終了を知るためのイベント
     public event System.Action PlayStarted; // 降下が始まったとき（1プレイを消費する）
     public event System.Action PlayEnded;   // 1プレイが終わり、操作できる状態に戻ったとき
+
+    // 効果音など、演出側が使うイベント
+    public event System.Action<State> StateChanged; // 状態が変わったとき
+    public event System.Action PrizeGrabbed;        // 景品をつかんだとき
+    public event System.Action PrizeMissed;         // 何もつかめなかったとき
+    public event System.Action PrizeSlipped;        // 運んでいる途中で、景品を落としたとき
+
+    // クレーンが動いている間は true（移動の効果音に使う）
+    public bool IsMoving => isHolding || state == State.Down || state == State.Up || state == State.Return;
 
     [Header("移動（初期位置からの距離・親から見たローカル座標）")]
     [SerializeField] float speed = 2f;
@@ -96,14 +105,14 @@ public class CraneController : MonoBehaviour
                 break;
 
             case State.Down:
-                {
-                    // 下がりながらアームを開く（両方終わったら次へ）
-                    bool liftDone = MoveLiftY(liftBottomY, downSpeed);
-                    bool armDone = MoveArms(1f);
-                    if (liftDone && armDone)
-                        ChangeState(State.Grab);
-                    break;
-                }
+            {
+                // 下がりながらアームを開く（両方終わったら次へ）
+                bool liftDone = MoveLiftY(liftBottomY, downSpeed);
+                bool armDone = MoveArms(1f);
+                if (liftDone && armDone)
+                    ChangeState(State.Grab);
+                break;
+            }
 
             case State.Grab:
                 // アームを閉じてつかむ
@@ -124,7 +133,10 @@ public class CraneController : MonoBehaviour
                     // 0 = 一番下、1 = 一番上
                     float progress = Mathf.InverseLerp(liftBottomY, liftTopY, lift.localPosition.y);
                     if (progress >= slipProgress)
+                    {
+                        PrizeSlipped?.Invoke();
                         DropPrize(); // つかみが弱くて落ちる
+                    }
                 }
                 if (MoveLiftY(liftTopY, upSpeed))
                     ChangeState(State.Return);
@@ -163,6 +175,7 @@ public class CraneController : MonoBehaviour
 
         if (next == State.Down) PlayStarted?.Invoke();
         if (next == State.MoveX) PlayEnded?.Invoke();
+        StateChanged?.Invoke(next);
     }
 
     // 押している間は移動し、離した瞬間に true を返す
@@ -218,10 +231,10 @@ public class CraneController : MonoBehaviour
     // 閉じた状態と、保存した開いた状態の間を armT で補間する
     void ApplyArms()
     {
-        leftPivot.localPosition = Vector3.Lerp(leftClosedPos, leftOpenPosition, armT);
+        leftPivot.localPosition  = Vector3.Lerp(leftClosedPos,  leftOpenPosition,  armT);
         rightPivot.localPosition = Vector3.Lerp(rightClosedPos, rightOpenPosition, armT);
 
-        leftPivot.localRotation = Quaternion.Slerp(leftClosedRot, Quaternion.Euler(leftOpenRotation), armT);
+        leftPivot.localRotation  = Quaternion.Slerp(leftClosedRot,  Quaternion.Euler(leftOpenRotation),  armT);
         rightPivot.localRotation = Quaternion.Slerp(rightClosedRot, Quaternion.Euler(rightOpenRotation), armT);
     }
 
@@ -244,9 +257,14 @@ public class CraneController : MonoBehaviour
             }
         }
 
-        if (nearest == null) return; // 何もつかめなかった
+        if (nearest == null)
+        {
+            PrizeMissed?.Invoke(); // 何もつかめなかった
+            return;
+        }
 
         heldPrize = nearest;
+        PrizeGrabbed?.Invoke();
         heldPrize.isKinematic = true;                       // 物理を止めて、アームに固定する
         heldPrize.transform.SetParent(grabPoint, true);     // アームと一緒に動く
 
