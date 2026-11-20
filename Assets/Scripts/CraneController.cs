@@ -92,12 +92,12 @@ public class CraneController : MonoBehaviour
         switch (state)
         {
             case State.MoveX:
-                if (MoveUntilRelease(Input.GetAxisRaw("Horizontal"), 0f))
+                if (MoveUntilRelease(ReadHorizontal(), 0f))
                     ChangeState(State.MoveZ);
                 break;
 
             case State.MoveZ:
-                if (MoveUntilRelease(0f, Input.GetAxisRaw("Vertical")))
+                if (MoveUntilRelease(0f, ReadVertical()))
                 {
                     CaptureStartPose(); // 降下を始める直前の、今の姿勢を基準にする
                     ChangeState(State.Down);
@@ -165,6 +165,19 @@ public class CraneController : MonoBehaviour
                     ChangeState(State.MoveX);
                 break;
         }
+    }
+
+    // キーボードの入力と、画面のボタン（タッチ操作）の入力を、合わせて読む
+    float ReadHorizontal()
+    {
+        float h = Input.GetAxisRaw("Horizontal");
+        return h != 0f ? h : VirtualInput.Horizontal;
+    }
+
+    float ReadVertical()
+    {
+        float v = Input.GetAxisRaw("Vertical");
+        return v != 0f ? v : VirtualInput.Vertical;
     }
 
     void ChangeState(State next)
