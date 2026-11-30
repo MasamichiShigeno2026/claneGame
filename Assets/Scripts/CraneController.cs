@@ -14,6 +14,7 @@ public class CraneController : MonoBehaviour
     public event System.Action PrizeGrabbed;        // 景品をつかんだとき
     public event System.Action PrizeMissed;         // 何もつかめなかったとき
     public event System.Action PrizeSlipped;        // 運んでいる途中で、景品を落としたとき
+    public event System.Action<Rigidbody> PrizeReleased; // 出口に落とすために、景品を離したとき
 
     // クレーンが動いている間は true（移動の効果音に使う）
     public bool IsMoving => isHolding || state == State.Down || state == State.Up || state == State.Return;
@@ -149,8 +150,11 @@ public class CraneController : MonoBehaviour
 
             case State.Release:
                 // アームを開いて景品を離し、落ちるのを待つ
-                if (armT > 0.3f)
+                if (armT > 0.3f && heldPrize != null)
+                {
+                    PrizeReleased?.Invoke(heldPrize); // 出口に落とす景品を通知する
                     DropPrize(); // 少し開いたら景品を離す
+                }
                 if (MoveArms(1f))
                 {
                     timer += Time.deltaTime;

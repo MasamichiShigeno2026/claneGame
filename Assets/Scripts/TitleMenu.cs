@@ -13,7 +13,7 @@ public class TitleMenu : MonoBehaviour
     {
         if (howToPanel != null) howToPanel.SetActive(false);
 
-        // スマホと WEB では、終了ボタンは動作しない（置かない）ので隠す
+        // スマホと WEB では、終了ボタンは動作しない（または置かないのが一般的）ので隠す
         bool canQuit = !Application.isMobilePlatform && Application.platform != RuntimePlatform.WebGLPlayer;
         if (quitButton != null) quitButton.SetActive(canQuit);
     }

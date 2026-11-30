@@ -12,7 +12,8 @@ public class CraneGameManager : MonoBehaviour
 
     [Header("ルール")]
     [SerializeField] int maxPlays = 5;          // プレイできる回数
-    [SerializeField] float resultDelay = 2f;    // 最後のプレイの後、景品が落ちるのを待つ時間（秒）
+    [SerializeField] float maxPrizeWait = 10f;  // 最後に離した景品が、落ちて止まるのを待つ時間の上限（秒）
+    [SerializeField] float resultDelay = 1f;    // 景品が落ちた後、結果の画面を出すまでの間（秒）
 
     [Header("シーン")]
     [SerializeField] string titleSceneName = "TitleScene"; // 「タイトルへ」で読み込むシーンの名前
@@ -26,9 +27,13 @@ public class CraneGameManager : MonoBehaviour
     int score;        // 獲得した景品のポイントの合計
     int prizeCount;   // 獲得した景品の個数
     int playsLeft;
+    Rigidbody pendingPrize; // 出口に落とすために離した、最後の景品
 
     // 結果の画面が出たときに通知する（効果音などに使う）
     public event System.Action GameEnded;
+
+    // 最後のプレイが終わり、ゲームの終了処理に入ったときに通知する（操作ボタンを押せなくするなどに使う）
+    public event System.Action GameEnding;
 
     void Start()
     {
@@ -38,6 +43,7 @@ public class CraneGameManager : MonoBehaviour
 
         crane.PlayStarted += OnPlayStarted;
         crane.PlayEnded += OnPlayEnded;
+        crane.PrizeReleased += OnPrizeReleased;
         goal.PrizeObtained += OnPrizeObtained;
     }
 
@@ -47,6 +53,7 @@ public class CraneGameManager : MonoBehaviour
         {
             crane.PlayStarted -= OnPlayStarted;
             crane.PlayEnded -= OnPlayEnded;
+            crane.PrizeReleased -= OnPrizeReleased;
         }
         if (goal != null) goal.PrizeObtained -= OnPrizeObtained;
     }
@@ -55,6 +62,7 @@ public class CraneGameManager : MonoBehaviour
     void OnPlayStarted()
     {
         playsLeft = Mathf.Max(0, playsLeft - 1);
+        pendingPrize = null;
         UpdateUI();
     }
 
@@ -63,6 +71,12 @@ public class CraneGameManager : MonoBehaviour
     {
         if (playsLeft <= 0)
             StartCoroutine(GameOver());
+    }
+
+    // 出口に落とす景品を、記録する
+    void OnPrizeReleased(Rigidbody prize)
+    {
+        pendingPrize = prize;
     }
 
     // 景品が出口に入ったら、そのポイントを加算する
@@ -75,9 +89,21 @@ public class CraneGameManager : MonoBehaviour
 
     IEnumerator GameOver()
     {
+        GameEnding?.Invoke();  // 操作ボタンを、押せない状態にする
         crane.enabled = false; // これ以上、操作できないようにする
 
-        // 最後に離した景品が、出口に落ちるのを待つ
+        // 最後に離した景品が、出口に入る（または止まる）まで待つ
+        // 出口に入ると、景品は削除され、スコアが先に加算される
+        float waited = 0f;
+        while (pendingPrize != null && waited < maxPrizeWait)
+        {
+            // 落ち始める前に「止まっている」と誤判定しないよう、最初の 0.5 秒は待つ
+            if (waited > 0.5f && pendingPrize.IsSleeping()) break;
+            waited += Time.deltaTime;
+            yield return null;
+        }
+
+        // 結果を出すまでの、少しの間
         yield return new WaitForSeconds(resultDelay);
 
         resultText.text = $"ゲーム終了\n獲得数: {prizeCount}個\nスコア: {score}点";
