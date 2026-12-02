@@ -266,6 +266,9 @@ public class CraneController : MonoBehaviour
         {
             if (!c.CompareTag(prizeTag) || c.attachedRigidbody == null) continue;
 
+            Prize prize = c.attachedRigidbody.GetComponent<Prize>();
+            if (prize != null && prize.Collected) continue; // 出口に入った景品は、つかめない
+
             float d = (c.transform.position - grabPoint.position).sqrMagnitude;
             if (d < best)
             {

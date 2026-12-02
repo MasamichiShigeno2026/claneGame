@@ -1,7 +1,9 @@
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 // 獲得数とスコア、残りプレイ回数を管理し、UI に表示する。回数が尽きたらゲームを終了する
 public class CraneGameManager : MonoBehaviour
@@ -23,11 +25,14 @@ public class CraneGameManager : MonoBehaviour
     [SerializeField] TMP_Text playsText;        // 残りプレイ回数
     [SerializeField] GameObject resultPanel;    // 結果の画面
     [SerializeField] TMP_Text resultText;       // 結果の文章
+    [SerializeField] Transform prizeListRoot;   // 獲得した景品の画像を並べる場所（なくてもよい）
+    [SerializeField] float iconSize = 160f;     // 景品の画像の大きさ
 
     int score;        // 獲得した景品のポイントの合計
     int prizeCount;   // 獲得した景品の個数
     int playsLeft;
     Rigidbody pendingPrize; // 出口に落とすために離した、最後の景品
+    readonly List<Sprite> collectedIcons = new List<Sprite>(); // 獲得した景品の画像
 
     // 結果の画面が出たときに通知する（効果音などに使う）
     public event System.Action GameEnded;
@@ -45,6 +50,7 @@ public class CraneGameManager : MonoBehaviour
         crane.PlayEnded += OnPlayEnded;
         crane.PrizeReleased += OnPrizeReleased;
         goal.PrizeObtained += OnPrizeObtained;
+        goal.PrizeCollected += OnPrizeCollected;
     }
 
     void OnDestroy()
@@ -55,7 +61,11 @@ public class CraneGameManager : MonoBehaviour
             crane.PlayEnded -= OnPlayEnded;
             crane.PrizeReleased -= OnPrizeReleased;
         }
-        if (goal != null) goal.PrizeObtained -= OnPrizeObtained;
+        if (goal != null)
+        {
+            goal.PrizeObtained -= OnPrizeObtained;
+            goal.PrizeCollected -= OnPrizeCollected;
+        }
     }
 
     // 降下が始まったら、1プレイを消費する
@@ -87,16 +97,24 @@ public class CraneGameManager : MonoBehaviour
         UpdateUI();
     }
 
+    // 獲得した景品の画像を、記録する
+    void OnPrizeCollected(Prize prize)
+    {
+        if (prize != null && prize.Icon != null) collectedIcons.Add(prize.Icon);
+    }
+
     IEnumerator GameOver()
     {
         GameEnding?.Invoke();  // 操作ボタンを、押せない状態にする
         crane.enabled = false; // これ以上、操作できないようにする
 
         // 最後に離した景品が、出口に入る（または止まる）まで待つ
-        // 出口に入ると、景品は削除され、スコアが先に加算される
+        // 出口に入った景品は、そのときにスコアが加算される（景品は、出口に残る）
+        Prize pendingInfo = pendingPrize != null ? pendingPrize.GetComponent<Prize>() : null;
         float waited = 0f;
         while (pendingPrize != null && waited < maxPrizeWait)
         {
+            if (pendingInfo != null && pendingInfo.Collected) break; // 出口に入った（数え済み）
             // 落ち始める前に「止まっている」と誤判定しないよう、最初の 0.5 秒は待つ
             if (waited > 0.5f && pendingPrize.IsSleeping()) break;
             waited += Time.deltaTime;
@@ -107,8 +125,36 @@ public class CraneGameManager : MonoBehaviour
         yield return new WaitForSeconds(resultDelay);
 
         resultText.text = $"ゲーム終了\n獲得数: {prizeCount}個\nスコア: {score}点";
+        ShowCollectedPrizes();
         resultPanel.SetActive(true);
         GameEnded?.Invoke();
+    }
+
+    // 獲得した景品の画像を、結果の画面に並べる
+    void ShowCollectedPrizes()
+    {
+        if (prizeListRoot == null) return;
+
+        // 念のため、前の表示を消す
+        for (int i = prizeListRoot.childCount - 1; i >= 0; i--)
+            Destroy(prizeListRoot.GetChild(i).gameObject);
+
+        foreach (Sprite icon in collectedIcons)
+        {
+            GameObject go = new GameObject("PrizeIcon", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(prizeListRoot, false);
+
+            RectTransform rt = (RectTransform)go.transform;
+            rt.sizeDelta = new Vector2(iconSize, iconSize);
+
+            Image image = go.GetComponent<Image>();
+            image.sprite = icon;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+        }
+
+        // 1つも獲得していないときは、並べる場所ごと隠す
+        prizeListRoot.gameObject.SetActive(collectedIcons.Count > 0);
     }
 
     void UpdateUI()
