@@ -5493,7 +5493,7 @@ MonoBehaviour:
   armOpen: {fileID: 8300000, guid: b1e05945bd81d114b9e2120260889899, type: 3}
   armClose: {fileID: 8300000, guid: e2498afc1222934498173d5e9a0b9b19, type: 3}
   grabSuccess: {fileID: 8300000, guid: 58cd9b4180ed2094ea9aeeb85581849e, type: 3}
-  grabMiss: {fileID: 8300000, guid: 2937b8f2f689b23448c901c0ccc095fd, type: 3}
+  grabMiss: {fileID: 0}
   prizeSlip: {fileID: 8300000, guid: 4cd31eed994597b4292373509b2870d8, type: 3}
   prizeGet: {fileID: 8300000, guid: b7d3d3978dde94545b9a9a8dc6ab8ea2, type: 3}
   gameOver: {fileID: 8300000, guid: 34450806bbe02624d8f5dac97dbcf158, type: 3}
