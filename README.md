@@ -913,7 +913,6 @@ TitleManager                 TitleMenu を付ける空のオブジェクト
 | タッチ操作のボタン画像 | プログラムで生成した画像（ピンクの丸に白抜きの矢印。通常、押している間、押せない状態の 3 種類） |
 | 画像内の文字 | フォント Poppins（SIL Open Font License） |
 | 日本語フォント（TextMeshPro 用） | Google Fonts Sans。ライセンス文書（OFL）は `project/Fonts/OFL.txt` に配置 |
-| スタート画面の背景画像 | （未記入：作者、出典、利用条件を記入） |
 | 3D モデル（その他） | Unity の標準プリミティブ（Cube、Sphere など） |
 
 素材を差し替えた場合は、ここに配布元と利用条件を追記してください。
